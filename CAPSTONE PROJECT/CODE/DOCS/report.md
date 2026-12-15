@@ -1,8 +1,8 @@
 # 🔍 Duplicate File Detection System — DSA Capstone Engineering Report
 
 > [!IMPORTANT]
-> Core engine and 1-click desktop launcher implemented in **pure C11** (`SRC/`, compiled with `gcc -O3 -Wall -Wextra`).
-> Double-click **`DDD.exe`** for the standalone Desktop GUI (zero Python required) or run **`CLI/cli.exe`** from terminal.
+> Core engine and **single-file browser-free native Win32 GUI (`DDD.exe`, `700,410` bytes)** implemented in **pure C11** (`SRC/`, compiled with `gcc -O3 -Wall -Wextra -static -mwindows`).
+> Double-click **`DDD.exe`** on any Windows 10/11 PC (zero Python, zero Edge/Chrome, zero external DLLs needed) or run **`CLI/cli.exe`** from terminal.
 > **8/8 C test suites passing** · Zero-missed brute-force byte-for-byte parity verified · TXT / JSON / CSV reports.
 
 ---

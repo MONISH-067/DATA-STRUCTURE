@@ -1,15 +1,8 @@
-# Duplicate File Detection System — Desktop GUI (`GUI/`)
+# Duplicate File Detection System — GUI Reference (`GUI/`)
 
-Contains the webview UI (`index.html`), icon assets (`assets/`), compiled shared library (`engine.dll`), and optional Python fallback (`app.py`).
+## Standalone Zero-Dependency App (Recommended)
+Double-click **`..\DDD.exe`** (`700,410` bytes).
+`DDD.exe` is compiled from `../SRC/app.c` using pure Win32 + double-buffered GDI (`-static -mwindows`) — it does **not** require `GUI\index.html`, Edge/Chrome, Python, or any external DLLs and runs standalone from any folder.
 
-## Recommended Launch (Zero Dependencies)
-Double-click **`..\DDD.exe`** (or **`run.bat`** in this folder).
-`DDD.exe` runs a native C11 Win32/HTTP/SSE desktop host (`../SRC/app.c`) directly against `index.html` using Microsoft Edge/Chrome `--app` mode with native Windows Folder/Save dialogs — **no Python required**.
-
-## Optional Python `pywebview` Fallback
-If you prefer launching through `pywebview`:
-```powershell
-python -m pip install -r requirements.txt
-python app.py
-```
-`app.py` loads compiled `engine.dll` via `ctypes`.
+## Optional WebView UI Assets (`GUI/`)
+Preserved in `GUI/` for users who want the HTML5/CSS3 `pywebview` version (`python -m pip install -r requirements.txt` + `python app.py` loading `engine.dll`).

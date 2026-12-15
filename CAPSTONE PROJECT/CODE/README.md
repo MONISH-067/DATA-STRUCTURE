@@ -1,6 +1,6 @@
 # Datastructure Duplicate file Detection system (DDD)
 
-A **native C11 multi-phase duplicate file detection application**. Just double-click **`DDD.exe`** to open the desktop app — **no Python, compiler, or external dependencies required**.
+A **native C11 multi-phase duplicate file detection application**. Copy or double-click **`DDD.exe`** alone on any Windows PC — **zero Python, zero browser/WebView2, zero external DLLs, and zero extra folders required**.
 
 ---
 
@@ -28,10 +28,10 @@ Also inside `CAPSTONE PROJECT\DOCS\`:
 
 ## Quick Start
 
-### 1. Desktop App (1-Click — Zero Requirements)
-Double-click **`DDD.exe`** (or **`GUI\run.bat`**).
-- Launches the native C Win32 GUI bridge (`SRC/app.c`) in a standalone Edge/Chrome app window using `GUI\index.html`.
-- Includes live incrementing scan counters, instant **Stop** cancellation, automatic reset-to-zero on folder change, native Windows folder/save dialogs, safe duplicate staging, and TXT/JSON/CSV exports.
+### 1. Desktop App (Single File `DDD.exe` — Zero Requirements)
+Double-click **`DDD.exe`** anywhere on Windows (`~684 KB` standalone native binary).
+- Pure C11 Win32 + double-buffered GDI UI (`SRC/app.c`) with zero Python, zero Edge/Chrome, and zero extra files needed.
+- Includes Dark/Light theme toggle, live incrementing scan counters & phase progress bars, instant **Stop** cancellation, automatic reset-to-zero on folder change, native Windows folder/save dialogs, virtualized scrollable duplicate list, safe staging/deletion, and TXT/JSON/CSV exports.
 
 ### 2. Command-Line Tool (`CLI\cli.exe`)
 ```powershell
