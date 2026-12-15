@@ -7,9 +7,6 @@
 <link rel="icon" type="image/svg+xml" href="logo/ddd-favicon.svg" />
 <link rel="icon" type="image/png" sizes="32x32" href="logo/dist/favicon-32.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="logo/dist/apple-touch-icon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
 
 <!-- ══════════════════════════════════════════════
      SVG ICON SPRITE  (Lucide icons, inlined)
@@ -165,9 +162,9 @@
   --neu-dark:   rgba(0,0,0,0.6);
   --neu-bg:     #1A1A1A;
 
-  /* Typography */
-  --font-body:  'IBM Plex Sans', system-ui, sans-serif;
-  --font-mono:  'JetBrains Mono', 'Courier New', monospace;
+  /* Typography (instant local fallback, zero network blocking) */
+  --font-body:  'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono:  'JetBrains Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
 
   /* Spacing (4px grid) */
   --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;  --sp-4: 16px;
@@ -650,13 +647,12 @@ svg.icon {
 .phase-card:nth-child(3) .phase-fill { background: var(--phase3); }
 .phase-card:nth-child(4) .phase-fill { background: var(--phase4); }
 
-.phase-card.running .phase-fill { animation: shimmer-bar 1.4s ease-in-out infinite; }
-.phase-card.done    .phase-fill { width: 100% !important; }
+.phase-card.running .phase-fill { animation: shimmer-bar 1.2s ease-in-out infinite; }
+.phase-card.done    .phase-fill { width: 100% !important; animation: none; }
 
 @keyframes shimmer-bar {
-  0%   { width: 20%; opacity: 0.6; }
-  50%  { width: 70%; opacity: 1; }
-  100% { width: 20%; opacity: 0.6; }
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
 }
 
 /* Bloom Filter stats */
@@ -839,16 +835,13 @@ svg.icon {
 #options-panel {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  overflow: hidden;
-  max-height: 0;
-  transition: max-height var(--dur-slow) var(--ease-out),
-              padding var(--dur-slow) var(--ease-out);
+  display: none;
+  padding: var(--sp-3) var(--sp-5);
   flex-shrink: 0;
 }
 
 #options-panel.open {
-  max-height: 90px;
-  padding: var(--sp-3) var(--sp-5);
+  display: block;
 }
 
 #options-inner {
@@ -911,9 +904,7 @@ svg.icon {
   padding: var(--sp-4);
   position: relative;
   overflow: hidden;
-  backdrop-filter: blur(12px);
-  transition: border-color var(--dur-normal) var(--ease-out),
-              transform var(--dur-normal) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
 
 .stat-card::before {
@@ -1048,6 +1039,7 @@ svg.icon {
   flex: 1;
   overflow-y: auto;
   padding: var(--sp-2) 0;
+  contain: layout style;
 }
 
 .tree-empty {
@@ -1068,7 +1060,8 @@ svg.icon {
 
 /* Group row */
 .tree-group {
-  animation: row-in var(--dur-slow) var(--ease-out) both;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
 }
 
 .tree-group-row {
@@ -1079,7 +1072,6 @@ svg.icon {
   cursor: pointer;
   border-radius: var(--r-sm);
   user-select: none;
-  transition: background var(--dur-fast) var(--ease-out);
   position: relative;
 }
 
@@ -1139,12 +1131,10 @@ svg.icon {
 /* File rows */
 .file-list {
   list-style: none;
-  overflow: hidden;
-  max-height: 0;
-  transition: max-height 0.3s var(--ease-out);
+  display: none;
 }
 
-.tree-group.open .file-list { max-height: 2000px; }
+.tree-group.open > .file-list { display: block; }
 
 .file-row {
   display: flex;
@@ -1153,8 +1143,6 @@ svg.icon {
   padding: var(--sp-2) var(--sp-3) var(--sp-2) 36px;
   cursor: pointer;
   border-radius: var(--r-sm);
-  transition: background var(--dur-fast) var(--ease-out);
-  animation: row-in var(--dur-slow) var(--ease-out) both;
 }
 
 .file-row:hover { background: var(--surface-2); }
@@ -1470,12 +1458,11 @@ svg.icon {
 ═══════════════════════════════════════════════ */
 #export-modal-bg {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,0.6);
+  background: rgba(0,0,0,0.72);
   z-index: 500;
   display: none;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(4px);
 }
 
 #export-modal-bg.open { display: flex; }
@@ -1533,12 +1520,11 @@ svg.icon {
 ═══════════════════════════════════════════════ */
 #delete-all-modal-bg {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,0.65);
+  background: rgba(0,0,0,0.75);
   z-index: 550;
   display: none;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(5px);
 }
 
 #delete-all-modal-bg.open { display: flex; }
@@ -2046,8 +2032,12 @@ svg.icon {
 // ── State ─────────────────────────────────────────────────────────────────
 const state = {
   scanning:          false,
+  scanGen:           0,
+  lastFolder:        "",
   scanResult:        null,       // last scan-complete detail
-  groups:            [],         // array of group objects from Python
+  groups:            [],         // array of group objects from Python/C
+  filteredGroups:    [],         // currently filtered view of groups
+  renderedCount:     0,          // number of groups currently in DOM
   selectedPath:      null,       // currently selected file path
   selectedRow:       null,       // currently selected .file-row element
   stagedPaths:       new Set(),  // Set of file paths staged for deletion
@@ -2146,24 +2136,44 @@ function formatBytes(bytes) {
   return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + " " + units[i];
 }
 
-// ── Utility: count-up animation ──────────────────────────────────────────
+// ── Utility: count-up animation (cancellable) ───────────────────────────
+const _countRafs = new WeakMap();
+function cancelCountAnim(el) {
+  const prev = _countRafs.get(el);
+  if (prev) {
+    cancelAnimationFrame(prev);
+    _countRafs.delete(el);
+  }
+}
+
+function setKpiCount(el, target, suffix = "") {
+  cancelCountAnim(el);
+  el.textContent = (Number(target) || 0).toLocaleString() + suffix;
+}
+
 function animateCount(el, target, suffix = "", duration = 600) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el.textContent = target + suffix;
+  cancelCountAnim(el);
+  if (target === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = (Number(target) || 0).toLocaleString() + suffix;
     return;
   }
   const start = performance.now();
-  const from = parseFloat(el.textContent) || 0;
+  const from = parseFloat(String(el.textContent).replace(/,/g, "")) || 0;
 
   function step(now) {
     const p = Math.min((now - start) / duration, 1);
-    // easeOutCubic
     const eased = 1 - Math.pow(1 - p, 3);
     const val = Math.round(from + (target - from) * eased);
-    el.textContent = val + suffix;
-    if (p < 1) requestAnimationFrame(step);
+    el.textContent = val.toLocaleString() + suffix;
+    if (p < 1) {
+      const raf = requestAnimationFrame(step);
+      _countRafs.set(el, raf);
+    } else {
+      _countRafs.delete(el);
+    }
   }
-  requestAnimationFrame(step);
+  const raf = requestAnimationFrame(step);
+  _countRafs.set(el, raf);
 }
 
 // ── Utility: toast ────────────────────────────────────────────────────────
@@ -2203,7 +2213,7 @@ function dismissToast(toast) {
 }
 
 // ── Phase update ─────────────────────────────────────────────────────────
-function updatePhase(phase, status, count) {
+function updatePhase(phase, status, count, total = 0) {
   const card = document.querySelector(`.phase-card[data-phase="${phase}"]`);
   if (!card) return;
   const statusEl = card.querySelector(".phase-status");
@@ -2213,16 +2223,34 @@ function updatePhase(phase, status, count) {
 
   if (status === "running") {
     card.classList.add("running");
-    statusEl.textContent = "scanning…";
-    if (fill) fill.style.width = "0%";
+    if (total > 0) {
+      const pct = Math.min(100, Math.max(5, Math.round((count / total) * 100)));
+      statusEl.textContent = `${Number(count).toLocaleString()}/${Number(total).toLocaleString()}`;
+      if (fill) fill.style.width = `${pct}%`;
+    } else if (count && count > 0) {
+      statusEl.textContent = `${Number(count).toLocaleString()}…`;
+      if (fill) fill.style.width = "45%";
+    } else {
+      statusEl.textContent = "scanning…";
+      if (fill) fill.style.width = "25%";
+    }
   } else if (status === "done") {
     card.classList.add("done");
-    statusEl.textContent = count !== undefined ? `${count}` : "done";
+    statusEl.textContent = count !== undefined ? `${Number(count).toLocaleString()}` : "done";
     if (fill) fill.style.width = "100%";
   } else {
     statusEl.textContent = "—";
     if (fill) fill.style.width = "0%";
   }
+}
+
+function resetBloom() {
+  els.bloomBits.textContent  = "—";
+  els.bloomK.textContent     = "—";
+  els.bloomItems.textContent = "—";
+  els.bloomFill.textContent  = "—";
+  els.bloomFp.textContent    = "—";
+  if (els.bloomFillBar) els.bloomFillBar.style.width = "0%";
 }
 
 function resetPhases() {
@@ -2247,49 +2275,51 @@ function updateBloom(bloom) {
   }
 }
 
-// ── Tree render ──────────────────────────────────────────────────────────
-function renderTree(groups, filterText = "") {
-  const q = filterText.trim().toLowerCase();
-  const tree = els.tree;
-  tree.innerHTML = "";
+// ── Tree render (lazy children + chunked DOM + event delegation) ─────────
+const TREE_CHUNK_SIZE = 120;
 
-  if (!groups || groups.length === 0) {
-    els.emptyState.style.display = "flex";
-    tree.style.display = "none";
-    els.resultsCount.textContent = "";
-    return;
-  }
-
-  const filtered = q
-    ? groups.filter(g => g.paths.some(p => p.toLowerCase().includes(q)) ||
-                         g.hash.toLowerCase().includes(q))
-    : groups;
-
-  if (filtered.length === 0) {
-    els.emptyState.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <p>No results match "<strong>${escHtml(filterText)}</strong>"</p>
+function buildFileRowsHtml(g) {
+  if (!g || !g.paths) return "";
+  let html = "";
+  for (let pi = 0; pi < g.paths.length; pi++) {
+    const p = g.paths[pi];
+    const isOrig = pi === 0;
+    const sepIdx = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+    const fname = sepIdx >= 0 ? p.slice(sepIdx + 1) : p;
+    const dir   = sepIdx >= 0 ? p.slice(0, sepIdx + 1) : "";
+    const isStaged = state.stagedPaths.has(p);
+    html += `
+      <li class="file-row ${isStaged ? 'staged' : ''}" role="treeitem" data-path="${escAttr(p)}" tabindex="-1"
+          aria-label="${isOrig ? 'Original' : `Duplicate ${pi}`}: ${escAttr(fname)}">
+        ${!isOrig ? `
+          <label class="file-chk-wrap" title="Stage file for deletion">
+            <input type="checkbox" class="file-chk" data-path="${escAttr(p)}" ${isStaged ? 'checked' : ''} />
+          </label>
+        ` : `<span style="width:18px;display:inline-block"></span>`}
+        <span class="file-badge ${isOrig ? 'original' : 'duplicate'}">${isOrig ? 'orig' : 'dup'}</span>
+        <span class="file-name">${escHtml(fname)}</span>
+        <span class="file-path">${escHtml(dir)}</span>
+      </li>
     `;
-    els.emptyState.style.display = "flex";
-    tree.style.display = "none";
-    return;
   }
+  return html;
+}
 
-  els.emptyState.style.display = "none";
-  tree.style.display = "block";
-  els.resultsCount.textContent = `${filtered.length} group${filtered.length !== 1 ? "s" : ""}`;
+function appendGroupSlice(count) {
+  const filtered = state.filteredGroups;
+  const start = state.renderedCount;
+  const end = Math.min(start + count, filtered.length);
+  if (start >= end) return;
 
-  const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  filtered.forEach((g, gi) => {
+  const frag = document.createDocumentFragment();
+  for (let gi = start; gi < end; gi++) {
+    const g = filtered[gi];
+    const isOpen = gi < 5;
     const li = document.createElement("li");
-    li.className = "tree-group" + (gi < 5 ? " open" : "");
+    li.className = "tree-group" + (isOpen ? " open" : "");
+    li.dataset.findex = String(gi);
     li.setAttribute("role", "treeitem");
-    li.setAttribute("aria-expanded", gi < 5 ? "true" : "false");
-
-    if (motionOk) li.style.animationDelay = `${gi * 40}ms`;
+    li.setAttribute("aria-expanded", isOpen ? "true" : "false");
 
     const dupes = g.paths ? g.paths.slice(1) : [];
     const allDupesStaged = dupes.length > 0 && dupes.every(p => state.stagedPaths.has(p));
@@ -2312,77 +2342,136 @@ function renderTree(groups, filterText = "") {
           ` : ''}
         </div>
       </div>
-      <ul class="file-list" role="group">
-        ${g.paths.map((p, pi) => {
-          const isOrig = pi === 0;
-          const fname = p.split(/[\\/]/).pop();
-          const dir   = p.slice(0, p.length - fname.length);
-          const isStaged = state.stagedPaths.has(p);
-          return `
-            <li class="file-row ${isStaged ? 'staged' : ''}" role="treeitem" data-path="${escAttr(p)}" tabindex="-1"
-                aria-label="${isOrig ? 'Original' : `Duplicate ${pi}`}: ${fname}"
-                style="${motionOk ? `animation-delay:${(gi * 40) + (pi * 30)}ms` : ''}">
-              ${!isOrig ? `
-                <label class="file-chk-wrap" title="Stage file for deletion">
-                  <input type="checkbox" class="file-chk" data-path="${escAttr(p)}" ${isStaged ? 'checked' : ''} />
-                </label>
-              ` : `<span style="width:18px;display:inline-block"></span>`}
-              <span class="file-badge ${isOrig ? 'original' : 'duplicate'}">${isOrig ? 'orig' : `dup`}</span>
-              <span class="file-name">${escHtml(fname)}</span>
-              <span class="file-path">${escHtml(dir)}</span>
-            </li>
-          `;
-        }).join("")}
-      </ul>
+      <ul class="file-list" role="group"${isOpen ? '' : ' data-lazy="1"'}>${isOpen ? buildFileRowsHtml(g) : ''}</ul>
     `;
+    frag.appendChild(li);
+  }
+  els.tree.appendChild(frag);
+  state.renderedCount = end;
+}
 
-    // Toggle expand/collapse
-    const groupRow = li.querySelector(".tree-group-row");
-    groupRow.addEventListener("click", e => {
-      if (e.target.closest(".btn-group-stage")) return;
-      toggleGroup(li);
-    });
-    groupRow.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(li); }
-    });
+function renderTree(groups, filterText = "") {
+  const q = filterText.trim().toLowerCase();
+  const tree = els.tree;
+  tree.innerHTML = "";
+  state.renderedCount = 0;
 
-    // Group stage button
-    const stageBtn = li.querySelector(".btn-group-stage");
-    if (stageBtn) {
-      stageBtn.addEventListener("click", e => {
-        e.stopPropagation();
-        stageGroupDuplicates(gi);
-      });
-    }
+  if (!groups || groups.length === 0) {
+    state.filteredGroups = [];
+    els.emptyState.style.display = "flex";
+    tree.style.display = "none";
+    els.resultsCount.textContent = "";
+    return;
+  }
 
-    // Checkbox clicks
-    li.querySelectorAll(".file-chk").forEach(chk => {
-      chk.addEventListener("click", e => {
-        e.stopPropagation();
-        toggleStagePath(chk.dataset.path, chk.checked);
-      });
-    });
+  const filtered = q
+    ? groups.filter(g => g.paths.some(p => p.toLowerCase().includes(q)) ||
+                         g.hash.toLowerCase().includes(q))
+    : groups;
 
-    // File row clicks
-    li.querySelectorAll(".file-row").forEach(fr => {
-      fr.addEventListener("click", e => {
-        if (e.target.closest(".file-chk-wrap")) return;
-        e.stopPropagation();
-        selectFile(fr);
-      });
-      fr.addEventListener("keydown", e => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectFile(fr); }
-      });
-    });
+  state.filteredGroups = filtered;
 
-    tree.appendChild(li);
-  });
+  if (filtered.length === 0) {
+    els.emptyState.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <p>No results match "<strong>${escHtml(filterText)}</strong>"</p>
+    `;
+    els.emptyState.style.display = "flex";
+    tree.style.display = "none";
+    els.resultsCount.textContent = "0 groups";
+    return;
+  }
+
+  els.emptyState.style.display = "none";
+  tree.style.display = "block";
+  els.resultsCount.textContent = `${filtered.length} group${filtered.length !== 1 ? "s" : ""}`;
+  els.treeWrap.scrollTop = 0;
+  appendGroupSlice(TREE_CHUNK_SIZE);
 }
 
 function toggleGroup(li) {
-  const open = li.classList.toggle("open");
-  li.setAttribute("aria-expanded", open);
+  if (!li) return;
+  const willOpen = !li.classList.contains("open");
+  if (willOpen) {
+    const ul = li.querySelector(".file-list");
+    if (ul && ul.dataset.lazy === "1") {
+      const gi = parseInt(li.dataset.findex, 10);
+      const g = state.filteredGroups[gi];
+      ul.innerHTML = buildFileRowsHtml(g);
+      delete ul.dataset.lazy;
+    }
+  }
+  li.classList.toggle("open", willOpen);
+  li.setAttribute("aria-expanded", String(willOpen));
 }
+
+// Single delegated click/keyboard handler on #tree (zero per-row listeners)
+els.tree.addEventListener("click", e => {
+  const stageBtn = e.target.closest(".btn-group-stage");
+  if (stageBtn) {
+    e.stopPropagation();
+    stageGroupDuplicates(parseInt(stageBtn.dataset.gindex, 10));
+    return;
+  }
+  const chk = e.target.closest(".file-chk");
+  if (chk) {
+    e.stopPropagation();
+    toggleStagePath(chk.dataset.path, chk.checked);
+    return;
+  }
+  if (e.target.closest(".file-chk-wrap")) return;
+  const fr = e.target.closest(".file-row");
+  if (fr) {
+    e.stopPropagation();
+    selectFile(fr);
+    return;
+  }
+  const groupRow = e.target.closest(".tree-group-row");
+  if (groupRow) {
+    toggleGroup(groupRow.closest(".tree-group"));
+  }
+});
+
+els.tree.addEventListener("keydown", e => {
+  const groupRow = e.target.closest(".tree-group-row");
+  const fr = e.target.closest(".file-row");
+  if (e.key === "Enter" || e.key === " ") {
+    if (fr) { e.preventDefault(); selectFile(fr); return; }
+    if (groupRow) { e.preventDefault(); toggleGroup(groupRow.closest(".tree-group")); return; }
+  }
+  if (e.key === "ArrowRight" && groupRow) {
+    const li = groupRow.closest(".tree-group");
+    if (li && !li.classList.contains("open")) { e.preventDefault(); toggleGroup(li); }
+    return;
+  }
+  if (e.key === "ArrowLeft" && groupRow) {
+    const li = groupRow.closest(".tree-group");
+    if (li && li.classList.contains("open")) { e.preventDefault(); toggleGroup(li); }
+    return;
+  }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const focusables = [...els.tree.querySelectorAll(".tree-group-row, .tree-group.open .file-row")];
+    const idx = focusables.indexOf(e.target);
+    if (idx >= 0) {
+      const nextIdx = e.key === "ArrowDown" ? idx + 1 : idx - 1;
+      if (nextIdx >= 0 && nextIdx < focusables.length) {
+        e.preventDefault();
+        focusables[nextIdx].focus();
+      }
+    }
+  }
+});
+
+// Auto-load remaining groups on scroll near bottom
+els.treeWrap.addEventListener("scroll", () => {
+  if (state.renderedCount >= state.filteredGroups.length) return;
+  const el = els.treeWrap;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 300) {
+    appendGroupSlice(TREE_CHUNK_SIZE);
+  }
+}, { passive: true });
 
 function escHtml(s) {
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -2409,17 +2498,15 @@ function stageAllDuplicates() {
     }
   });
   updateStagedUi();
-  renderTree(state.groups, els.treeSearch.value);
 }
 
 function clearStagedDuplicates() {
   state.stagedPaths.clear();
   updateStagedUi();
-  renderTree(state.groups, els.treeSearch.value);
 }
 
-function stageGroupDuplicates(groupIndex) {
-  const g = state.groups[groupIndex];
+function stageGroupDuplicates(filteredIndex) {
+  const g = state.filteredGroups[filteredIndex];
   if (!g || !g.paths || g.paths.length <= 1) return;
   const dupes = g.paths.slice(1);
   const allStaged = dupes.every(p => state.stagedPaths.has(p));
@@ -2429,19 +2516,27 @@ function stageGroupDuplicates(groupIndex) {
     dupes.forEach(p => state.stagedPaths.add(p));
   }
   updateStagedUi();
-  renderTree(state.groups, els.treeSearch.value);
 }
 
 function updateStagedUi() {
   const count = state.stagedPaths.size;
 
-  // Sync checkboxes and staged row highlights
-  document.querySelectorAll(".file-row").forEach(row => {
+  // Sync rendered file rows and group-stage buttons in-place (no DOM wipe)
+  els.tree.querySelectorAll(".file-row").forEach(row => {
     const p = row.dataset.path;
     const isStaged = state.stagedPaths.has(p);
     row.classList.toggle("staged", isStaged);
     const chk = row.querySelector(".file-chk");
     if (chk) chk.checked = isStaged;
+  });
+
+  els.tree.querySelectorAll(".btn-group-stage").forEach(btn => {
+    const g = state.filteredGroups[parseInt(btn.dataset.gindex, 10)];
+    if (!g || !g.paths || g.paths.length <= 1) return;
+    const dupes = g.paths.slice(1);
+    const allStaged = dupes.every(p => state.stagedPaths.has(p));
+    btn.classList.toggle("all-staged", allStaged);
+    btn.textContent = allStaged ? "Unstage Dupes" : "Stage Dupes";
   });
 
   if (count > 0) {
@@ -2494,6 +2589,45 @@ function clearSelection() {
   updateStagedUi();
 }
 
+// ── Reset all counters/UI to 0 (called on folder change or fresh scan) ──
+function resetScanDisplay(statusMsg = "Ready — select a directory and press Scan") {
+  finishScan();
+  state.scanGen++;
+  state.scanResult = null;
+  state.groups = [];
+  state.filteredGroups = [];
+  state.renderedCount = 0;
+  state.stagedPaths.clear();
+  state.deleteStagedPaths = [];
+  clearSelection();
+  hideDeleteConfirm();
+
+  setKpiCount(els.statFiles, 0);
+  setKpiCount(els.statDupes, 0);
+  setKpiCount(els.statGroups, 0);
+  els.statWasted.textContent = "0 B";
+  els.statusTime.textContent = "0.0s";
+
+  resetPhases();
+  resetBloom();
+
+  els.btnExport.disabled = true;
+  if (els.btnDeleteAll) els.btnDeleteAll.disabled = true;
+  if (els.bulkSelectActions) els.bulkSelectActions.style.display = "none";
+
+  els.tree.innerHTML = "";
+  els.tree.style.display = "none";
+  els.resultsCount.textContent = "";
+  els.emptyState.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+    </svg>
+    <p>Select a folder and click <strong>Scan</strong> to detect duplicates</p>
+  `;
+  els.emptyState.style.display = "flex";
+  if (statusMsg) setStatus(statusMsg);
+}
+
 // ── Scan start/stop ───────────────────────────────────────────────────────
 async function startScan() {
   const path = els.pathInput.value.trim();
@@ -2502,8 +2636,13 @@ async function startScan() {
     return;
   }
 
+  state.lastFolder = path;
+  state.scanGen++;
   state.scanning = true;
+  state.scanResult = null;
   state.groups   = [];
+  state.filteredGroups = [];
+  state.renderedCount = 0;
   state.stagedPaths.clear();
   clearSelection();
   hideDeleteConfirm();
@@ -2520,6 +2659,7 @@ async function startScan() {
   setStatus("Scanning… " + path);
 
   // Start timer
+  if (state.timerHandle) clearInterval(state.timerHandle);
   state.startTime = performance.now();
   state.timerHandle = setInterval(() => {
     const s = ((performance.now() - state.startTime) / 1000).toFixed(1);
@@ -2527,12 +2667,13 @@ async function startScan() {
   }, 100);
 
   resetPhases();
-  updatePhase(1, "running");
+  resetBloom();
+  updatePhase(1, "running", 0, 0);
 
-  // Reset stats
-  animateCount(els.statFiles,  0);
-  animateCount(els.statDupes,  0);
-  animateCount(els.statGroups, 0);
+  // Immediately reset stats to 0
+  setKpiCount(els.statFiles,  0);
+  setKpiCount(els.statDupes,  0);
+  setKpiCount(els.statGroups, 0);
   els.statWasted.textContent = "0 B";
 
   // Clear tree
@@ -2551,8 +2692,10 @@ async function startScan() {
 }
 
 async function stopScan() {
-  await api("stop_scan");
+  state.scanGen++;
   finishScan();
+  setStatus("Stopping scan…");
+  await api("stop_scan");
   setStatus("Scan stopped by user.");
 }
 
@@ -2563,7 +2706,10 @@ function finishScan() {
   els.scanIcon.innerHTML = '<use href="#ico-play"/>';
   els.scanLabel.textContent = "Scan";
   els.statusPulse.classList.remove("visible");
-  if (state.timerHandle) clearInterval(state.timerHandle);
+  if (state.timerHandle) {
+    clearInterval(state.timerHandle);
+    state.timerHandle = null;
+  }
 }
 
 // ── Status bar helper ─────────────────────────────────────────────────────
@@ -2571,18 +2717,35 @@ function setStatus(text) { els.statusText.textContent = text; }
 
 // ── Event: phase-update ──────────────────────────────────────────────────
 window.addEventListener("phase-update", e => {
+  if (!state.scanning) return;
   const { phase, status, count } = e.detail;
   updatePhase(phase, status, count);
 
-  // Advance pipeline visually
   const nextPhase = phase + 1;
   if (status === "done" && nextPhase <= 4) {
-    updatePhase(nextPhase, "running");
+    updatePhase(nextPhase, "running", 0, 0);
+  }
+});
+
+// ── Event: scan-progress (real-time incrementing counters) ───────────────
+window.addEventListener("scan-progress", e => {
+  if (!state.scanning) return;
+  const d = e.detail;
+  updatePhase(d.phase, d.status, d.current || 0, d.total || 0);
+  setKpiCount(els.statFiles, d.filesScanned || 0);
+  if (d.phase >= 4 || (d.duplicates || 0) > 0) {
+    setKpiCount(els.statDupes, d.duplicates || 0);
+    setKpiCount(els.statGroups, d.groups || 0);
+    els.statWasted.textContent = d.wastedStr || "0 B";
+  }
+  if (d.bloom && d.bloom.bits) {
+    updateBloom(d.bloom);
   }
 });
 
 // ── Event: scan-complete ─────────────────────────────────────────────────
 window.addEventListener("scan-complete", e => {
+  if (!state.scanning) return;
   const d = e.detail;
   state.scanResult = d;
   state.groups = d.groupData || [];
@@ -2593,10 +2756,10 @@ window.addEventListener("scan-complete", e => {
   els.statusTime.textContent = `${elapsed}s`;
   setStatus(`Done — ${d.filesScanned?.toLocaleString()} files scanned in ${elapsed}s`);
 
-  // Animate KPI cards
-  animateCount(els.statFiles,  d.filesScanned || 0);
-  animateCount(els.statDupes,  d.duplicates   || 0);
-  animateCount(els.statGroups, d.groups       || 0);
+  // Set final KPI cards cleanly
+  setKpiCount(els.statFiles,  d.filesScanned || 0);
+  setKpiCount(els.statDupes,  d.duplicates   || 0);
+  setKpiCount(els.statGroups, d.groups       || 0);
   els.statWasted.textContent = d.wastedStr || "0 B";
 
   // Bloom stats
@@ -2631,6 +2794,7 @@ window.addEventListener("scan-complete", e => {
 
 // ── Event: scan-error ────────────────────────────────────────────────────
 window.addEventListener("scan-error", e => {
+  if (!state.scanning) return;
   finishScan();
   resetPhases();
   setStatus("Scan failed: " + e.detail.message);
@@ -2643,10 +2807,26 @@ window.addEventListener("scan-stopped", () => {
   setStatus("Scan stopped.");
 });
 
+// ── Folder change handling (stop active scan + reset numbers to 0) ───────
+async function handleFolderChange(newPath, statusMsg) {
+  const trimmed = (newPath || "").trim();
+  if (trimmed === state.lastFolder) return;
+  state.lastFolder = trimmed;
+  await api("reset_scan");
+  resetScanDisplay(statusMsg);
+}
+
 // ── Buttons ───────────────────────────────────────────────────────────────
 els.btnBrowse.addEventListener("click", async () => {
   const path = await api("browse_directory");
-  if (path) els.pathInput.value = path;
+  if (path) {
+    els.pathInput.value = path;
+    await handleFolderChange(path, "Folder selected — press Scan to begin");
+  }
+});
+
+els.pathInput.addEventListener("input", () => {
+  handleFolderChange(els.pathInput.value, "Folder changed — press Scan to begin");
 });
 
 els.btnScan.addEventListener("click", () => {
@@ -2760,8 +2940,15 @@ if (els.btnSidebarSettings) {
   }
 })();
 
+let _searchTimer = null;
 els.treeSearch.addEventListener("input", () => {
-  renderTree(state.groups, els.treeSearch.value);
+  if (_searchTimer) clearTimeout(_searchTimer);
+  const val = els.treeSearch.value;
+  if (!val || state.groups.length <= 150) {
+    renderTree(state.groups, val);
+    return;
+  }
+  _searchTimer = setTimeout(() => renderTree(state.groups, val), 60);
 });
 
 // ── Staging Actions ───────────────────────────────────────────────────────

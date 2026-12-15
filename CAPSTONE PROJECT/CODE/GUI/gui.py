@@ -10,29 +10,104 @@ Run with:  python gui.py
 
 from __future__ import annotations
 
+import ctypes
 import json
-import math
 import os
 import subprocess
 import sys
 import threading
-import time
 import tkinter as tk
 from tkinter import filedialog
 from typing import Optional
 
-# Ensure project root is on path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
 
 try:
-    import webview  # pywebview ≥ 5
+    import webview  # pywebview >= 5
 except ImportError:
     print("[ERROR] pywebview is not installed. Run: python -m pip install pywebview")
     sys.exit(1)
 
-from src.detector import DuplicateDetector, ScanResult, DuplicateGroup, format_size
-from src.walker import ScanConfig
-from src.report import ReportGenerator
+
+def _load_c_engine() -> ctypes.CDLL:
+    candidates = [
+        os.path.join(_HERE, "libddd.dll"),
+        os.path.join(os.path.dirname(_HERE), "libddd.dll"),
+    ]
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            lib = ctypes.CDLL(candidate)
+            break
+    else:
+        raise FileNotFoundError(
+            "Compiled C engine libddd.dll not found. Run build.bat to compile it."
+        )
+
+    lib.ddd_session_create.argtypes = []
+    lib.ddd_session_create.restype = ctypes.c_void_p
+
+    lib.ddd_session_request_stop.argtypes = [ctypes.c_void_p]
+    lib.ddd_session_request_stop.restype = None
+
+    lib.ddd_session_destroy.argtypes = [ctypes.c_void_p]
+    lib.ddd_session_destroy.restype = None
+
+    lib.ddd_session_scan_json.argtypes = [
+        ctypes.c_void_p,  # sess
+        ctypes.c_char_p,  # root_dir
+        ctypes.c_char_p,  # traversal
+        ctypes.c_char_p,  # algorithm
+        ctypes.c_uint64,  # min_size
+        ctypes.c_int64,   # max_size
+        ctypes.c_char_p,  # include_exts
+        ctypes.c_char_p,  # exclude_exts
+        ctypes.c_int,     # follow_symlinks
+        ctypes.c_void_p,  # phase_cb
+        ctypes.c_void_p,  # user_data
+        ctypes.c_char_p,  # err_buf
+        ctypes.c_int,     # err_buf_len
+    ]
+    lib.ddd_session_scan_json.restype = ctypes.c_void_p
+
+    lib.ddd_session_scan_json_live.argtypes = [
+        ctypes.c_void_p,  # sess
+        ctypes.c_char_p,  # root_dir
+        ctypes.c_char_p,  # traversal
+        ctypes.c_char_p,  # algorithm
+        ctypes.c_uint64,  # min_size
+        ctypes.c_int64,   # max_size
+        ctypes.c_char_p,  # include_exts
+        ctypes.c_char_p,  # exclude_exts
+        ctypes.c_int,     # follow_symlinks
+        ctypes.c_void_p,  # phase_cb
+        ctypes.c_void_p,  # progress_cb
+        ctypes.c_void_p,  # user_data
+        ctypes.c_char_p,  # err_buf
+        ctypes.c_int,     # err_buf_len
+    ]
+    lib.ddd_session_scan_json_live.restype = ctypes.c_void_p
+
+    lib.ddd_session_export.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_int,
+    ]
+    lib.ddd_session_export.restype = ctypes.c_int
+
+    lib.ddd_free_str.argtypes = [ctypes.c_void_p]
+    lib.ddd_free_str.restype = None
+    return lib
+
+
+_PHASE_CB_TYPE = ctypes.CFUNCTYPE(
+    None, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint64, ctypes.c_void_p
+)
+_PROGRESS_CB_TYPE = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_void_p)
+_C_LIB = _load_c_engine()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -40,14 +115,30 @@ from src.report import ReportGenerator
 # ─────────────────────────────────────────────────────────────────────────────
 
 class Api:
-    """Bridge between JavaScript (gui.html) and Python backend."""
+    """Bridge between JavaScript (gui.html) and compiled C engine (libddd.dll)."""
 
     def __init__(self):
         self._window: Optional[webview.Window] = None
+        self._lock = threading.Lock()
         self._scan_thread: Optional[threading.Thread] = None
-        self._stop_event = threading.Event()
-        self._scan_result: Optional[ScanResult] = None
-        self._pending_delete: Optional[str] = None   # path staged for undo
+        self._scan_seq: int = 0
+        self._active_session = None
+        self._session = None          # holds latest completed scan session for export
+        self._has_result = False
+        self._last_groups: list[dict] = []
+        self._pending_delete: Optional[list[str]] = None
+        self._phase_cb_ref = None
+        self._progress_cb_ref = None
+
+    def __del__(self):
+        with getattr(self, "_lock", threading.Lock()):
+            active = getattr(self, "_active_session", None)
+            sess = getattr(self, "_session", None)
+            if active:
+                _C_LIB.ddd_session_request_stop(active)
+            if sess and sess != active:
+                _C_LIB.ddd_session_destroy(sess)
+            self._session = None
 
     # ── window reference (set after create_window) ──────────────────────────
     def set_window(self, window: webview.Window) -> None:
@@ -55,18 +146,24 @@ class Api:
 
     # ── helper: push JS event to the webview ────────────────────────────────
     def _js(self, event_name: str, detail: dict) -> None:
-        payload = json.dumps(detail, ensure_ascii=False).replace("\\", "\\\\").replace("`", "\\`")
+        payload_js_str = json.dumps(json.dumps(detail, ensure_ascii=False))
         self._window.evaluate_js(
-            f"window.dispatchEvent(new CustomEvent({json.dumps(event_name)}, {{detail: JSON.parse(`{payload}`)}}));"
+            f"window.dispatchEvent(new CustomEvent({json.dumps(event_name)}, {{detail: JSON.parse({payload_js_str})}}));"
         )
 
     # ── ping (startup verification) ─────────────────────────────────────────
     def ping(self) -> str:
         return "pong"
 
-    # ── directory picker (native dialog via tkinter) ─────────────────────────
+    # ── directory picker (native pywebview dialog, instant vs tk.Tk) ────────
     def browse_directory(self) -> str:
         """Open a native folder-picker dialog and return chosen path."""
+        if self._window and hasattr(self._window, "create_file_dialog"):
+            dlg_type = getattr(getattr(webview, "FileDialog", None), "FOLDER", getattr(webview, "FOLDER_DIALOG", 20))
+            res = self._window.create_file_dialog(dlg_type)
+            if res and len(res) > 0:
+                return str(res[0])
+            return ""
         root = tk.Tk()
         root.withdraw()
         root.attributes("-topmost", True)
@@ -83,96 +180,156 @@ class Api:
         min_size: int = 1,
         extensions: str = "",
     ) -> None:
-        """Start the detection pipeline in a background thread."""
-        if self._scan_thread and self._scan_thread.is_alive():
-            return
+        """Stop any prior scan cleanly and start a fresh C detection pipeline."""
+        with self._lock:
+            if self._active_session:
+                _C_LIB.ddd_session_request_stop(self._active_session)
+            if self._session and self._session != self._active_session:
+                _C_LIB.ddd_session_destroy(self._session)
+            self._session = None
 
-        self._stop_event.clear()
-        self._scan_result = None
+            self._scan_seq += 1
+            my_seq = self._scan_seq
+            my_sess = _C_LIB.ddd_session_create()
+            self._active_session = my_sess
+            self._has_result = False
+            self._last_groups = []
 
-        include_ext = None
-        if extensions.strip():
-            include_ext = {
-                e.strip().lower() if e.strip().startswith(".") else f".{e.strip().lower()}"
-                for e in extensions.split(",")
-                if e.strip()
-            }
-
-        config = ScanConfig(min_size=int(min_size), include_extensions=include_ext)
-
-        self._scan_thread = threading.Thread(
+        t = threading.Thread(
             target=self._run_scan,
-            args=(path, traversal, algorithm, config),
+            args=(my_seq, my_sess, path, traversal, algorithm, max(0, int(min_size)), extensions or ""),
             daemon=True,
         )
-        self._scan_thread.start()
+        self._scan_thread = t
+        t.start()
 
-    def stop_scan(self) -> None:
-        """Signal the scan thread to abort (best-effort)."""
-        self._stop_event.set()
+    def stop_scan(self) -> dict:
+        """Immediately halt the active C scan and invalidate pending events."""
+        with self._lock:
+            self._scan_seq += 1
+            if self._active_session:
+                _C_LIB.ddd_session_request_stop(self._active_session)
+        return {"ok": True}
 
-    def _run_scan(self, path: str, traversal: str, algorithm: str, config: ScanConfig) -> None:
-        """Worker — runs in background thread, fires JS events."""
+    def reset_scan(self) -> dict:
+        """Stop any running scan and clear stored backend state (on folder change)."""
+        with self._lock:
+            self._scan_seq += 1
+            if self._active_session:
+                _C_LIB.ddd_session_request_stop(self._active_session)
+            if self._session and self._session != self._active_session:
+                _C_LIB.ddd_session_destroy(self._session)
+            self._session = None
+            self._has_result = False
+            self._last_groups = []
+            self._pending_delete = None
+        return {"ok": True}
+
+    def _run_scan(
+        self,
+        my_seq: int,
+        my_sess,
+        path: str,
+        traversal: str,
+        algorithm: str,
+        min_size: int,
+        extensions: str,
+    ) -> None:
+        """Worker — invokes libddd.dll in background thread and streams live JS events."""
         try:
-            # ── Phase 1 event ────────────────────────────────────────────
-            self._js("phase-update", {"phase": 1, "status": "running", "count": 0})
+            def _on_phase(phase: int, status: bytes, count: int, _ud) -> None:
+                if self._scan_seq != my_seq:
+                    return
+                st = status.decode("utf-8", errors="replace") if status else "running"
+                if self._window:
+                    self._js("phase-update", {"scanId": my_seq, "phase": int(phase), "status": st, "count": int(count)})
 
-            detector = DuplicateDetector(
-                config=config, traversal=traversal, hash_algorithm=algorithm
+            def _on_progress(prog_bytes: bytes, _ud) -> None:
+                if self._scan_seq != my_seq or not prog_bytes:
+                    return
+                try:
+                    p = json.loads(prog_bytes.decode("utf-8"))
+                    p["scanId"] = my_seq
+                    if self._window:
+                        self._js("scan-progress", p)
+                except Exception:
+                    pass
+
+            phase_cb = _PHASE_CB_TYPE(_on_phase)
+            prog_cb = _PROGRESS_CB_TYPE(_on_progress)
+            self._phase_cb_ref = phase_cb
+            self._progress_cb_ref = prog_cb
+
+            err_buf = ctypes.create_string_buffer(512)
+            inc_bytes = extensions.strip().encode("utf-8") if extensions.strip() else None
+
+            raw_ptr = _C_LIB.ddd_session_scan_json_live(
+                my_sess,
+                path.encode("utf-8"),
+                traversal.encode("utf-8"),
+                algorithm.encode("utf-8"),
+                ctypes.c_uint64(min_size),
+                ctypes.c_int64(-1),
+                inc_bytes,
+                None,
+                0,
+                phase_cb,
+                prog_cb,
+                None,
+                err_buf,
+                ctypes.sizeof(err_buf),
             )
 
-            # Monkey-patch progress: wrap scan() with phase callbacks
-            # We use time.sleep(0) calls to yield; real phases fire via result fields
-            result: ScanResult = detector.scan(path)
+            stale = False
+            with self._lock:
+                stale = (self._scan_seq != my_seq)
+                if self._active_session == my_sess:
+                    self._active_session = None
 
-            if self._stop_event.is_set():
-                self._js("scan-stopped", {})
+            if stale:
+                if raw_ptr:
+                    _C_LIB.ddd_free_str(raw_ptr)
+                _C_LIB.ddd_session_destroy(my_sess)
                 return
 
-            # ── Synthetic phase updates from result stats ─────────────────
-            self._js("phase-update", {"phase": 1, "status": "done",    "count": result.phase1_size_groups})
-            self._js("phase-update", {"phase": 2, "status": "done",    "count": result.phase2_bloom_candidates})
-            self._js("phase-update", {"phase": 3, "status": "done",    "count": result.phase3_quick_hash_groups})
-            self._js("phase-update", {"phase": 4, "status": "done",    "count": result.phase4_full_hash_groups})
+            if not raw_ptr:
+                err_msg = err_buf.value.decode("utf-8", errors="replace")
+                _C_LIB.ddd_session_destroy(my_sess)
+                if err_msg == "Scan stopped":
+                    if self._window:
+                        self._js("scan-stopped", {"scanId": my_seq})
+                else:
+                    if self._window:
+                        self._js("scan-error", {"scanId": my_seq, "message": err_msg or "Scan failed"})
+                return
 
-            # ── Bloom stats ───────────────────────────────────────────────
-            bloom = detector.bloom_filter
-            bloom_detail = {
-                "bits":    bloom.size_bits,
-                "k":       bloom.num_hash_functions,
-                "fill":    round(bloom.fill_ratio() * 100, 2),
-                "fp":      round(bloom.estimated_fp_rate() * 100, 4),
-                "items":   bloom.count,
-            }
+            try:
+                raw_bytes = ctypes.cast(raw_ptr, ctypes.c_char_p).value
+                data = json.loads(raw_bytes.decode("utf-8"))
+            finally:
+                _C_LIB.ddd_free_str(raw_ptr)
 
-            # ── Serialise groups for JS ───────────────────────────────────
-            groups = []
-            for g in result.duplicate_groups:
-                groups.append({
-                    "hash":    g.hash_digest,
-                    "size":    g.file_size,
-                    "sizeStr": format_size(g.file_size),
-                    "wasted":  g.wasted_bytes,
-                    "wastedStr": format_size(g.wasted_bytes),
-                    "count":   g.count,
-                    "paths":   g.paths,
-                })
+            data["elapsedSec"] = round(float(data.get("elapsedSec", 0.0)), 2)
+            with self._lock:
+                if self._scan_seq != my_seq:
+                    _C_LIB.ddd_session_destroy(my_sess)
+                    return
+                if self._session and self._session != my_sess:
+                    _C_LIB.ddd_session_destroy(self._session)
+                self._session = my_sess
+                self._last_groups = data.get("groupData", [])
+                self._has_result = True
 
-            self._scan_result = result
-
-            self._js("scan-complete", {
-                "filesScanned":  result.total_files_scanned,
-                "duplicates":    result.total_duplicates,
-                "groups":        len(result.duplicate_groups),
-                "wastedBytes":   result.total_wasted_bytes,
-                "wastedStr":     format_size(result.total_wasted_bytes),
-                "elapsedSec":    round(result.elapsed_seconds, 2),
-                "groupData":     groups,
-                "bloom":         bloom_detail,
-            })
+            if self._window:
+                self._js("scan-complete", data)
 
         except Exception as exc:
-            self._js("scan-error", {"message": str(exc)})
+            with self._lock:
+                if self._active_session == my_sess:
+                    self._active_session = None
+            _C_LIB.ddd_session_destroy(my_sess)
+            if self._scan_seq == my_seq and self._window:
+                self._js("scan-error", {"scanId": my_seq, "message": str(exc)})
 
     # ── file actions ─────────────────────────────────────────────────────────
     def open_file(self, path: str) -> dict:
@@ -194,10 +351,10 @@ class Api:
             return {"ok": False, "error": str(e)}
 
     def stage_delete(self, paths: list[str] | str) -> dict:
-        """Stage one or multiple files for deletion."""
+        """Stage one or multiple regular files for deletion."""
         if isinstance(paths, str):
             paths = [paths]
-        valid_paths = [p for p in paths if os.path.exists(p)]
+        valid_paths = [os.path.abspath(p) for p in paths if os.path.isfile(p)]
         if not valid_paths:
             return {"ok": False, "error": "No valid files found"}
         self._pending_delete = valid_paths
@@ -214,7 +371,7 @@ class Api:
         errors = []
         for p in paths:
             try:
-                if os.path.exists(p):
+                if os.path.isfile(p):
                     os.remove(p)
                     deleted.append(p)
             except Exception as e:
@@ -229,20 +386,20 @@ class Api:
 
     def delete_all_duplicates(self) -> dict:
         """Delete all redundant duplicate copies in the scanned directory (preserving 1 original per group)."""
-        if not self._scan_result or not self._scan_result.duplicate_groups:
+        if not self._has_result or not self._last_groups:
             return {"ok": False, "error": "No scan results available"}
         to_delete = []
-        for g in self._scan_result.duplicate_groups:
-            if len(g.paths) > 1:
-                # Keep paths[0] as original, delete duplicate copies paths[1:]
-                to_delete.extend(g.paths[1:])
+        for g in self._last_groups:
+            gpaths = g.get("paths", [])
+            if len(gpaths) > 1:
+                to_delete.extend(gpaths[1:])
         if not to_delete:
             return {"ok": False, "error": "No duplicate copies found"}
         deleted = []
         errors = []
         for p in to_delete:
             try:
-                if os.path.exists(p):
+                if os.path.isfile(p):
                     os.remove(p)
                     deleted.append(p)
             except Exception as e:
@@ -253,8 +410,8 @@ class Api:
 
     # ── export ───────────────────────────────────────────────────────────────
     def export_report(self, fmt: str = "json") -> dict:
-        """Open a save-dialog and export the last scan result."""
-        if not self._scan_result:
+        """Open a save-dialog and export the last scan result via C engine."""
+        if not self._has_result:
             return {"ok": False, "error": "No scan results available"}
 
         ext_map  = {"json": ".json", "csv": ".csv", "text": ".txt"}
@@ -263,28 +420,53 @@ class Api:
             "csv":  [("CSV Spreadsheet", "*.csv")],
             "text": [("Text Report", "*.txt")],
         }
+        webview_type_map = {
+            "json": ("JSON Report (*.json)",),
+            "csv":  ("CSV Spreadsheet (*.csv)",),
+            "text": ("Text Report (*.txt)",),
+        }
         ext = ext_map.get(fmt, ".json")
         ftypes = type_map.get(fmt, type_map["json"])
 
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-        save_path = filedialog.asksaveasfilename(
-            title="Export Duplicate Report",
-            defaultextension=ext,
-            filetypes=ftypes,
-        )
-        root.destroy()
+        save_path = ""
+        if self._window and hasattr(self._window, "create_file_dialog"):
+            dlg_type = getattr(getattr(webview, "FileDialog", None), "SAVE", getattr(webview, "SAVE_DIALOG", 30))
+            res = self._window.create_file_dialog(
+                dlg_type,
+                save_filename=f"duplicate_report{ext}",
+                file_types=webview_type_map.get(fmt, ("JSON Report (*.json)",)),
+            )
+            if isinstance(res, (list, tuple)):
+                save_path = str(res[0]) if res else ""
+            elif res:
+                save_path = str(res)
+        else:
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            save_path = filedialog.asksaveasfilename(
+                title="Export Duplicate Report",
+                defaultextension=ext,
+                filetypes=ftypes,
+            )
+            root.destroy()
 
         if not save_path:
             return {"ok": False, "error": "Cancelled"}
 
-        try:
-            reporter = ReportGenerator(self._scan_result)
-            reporter.save_report(save_path, format=fmt)
-            return {"ok": True, "path": save_path}
-        except Exception as e:
-            return {"ok": False, "error": str(e)}
+        err_buf = ctypes.create_string_buffer(512)
+        rc = _C_LIB.ddd_session_export(
+            self._session,
+            save_path.encode("utf-8"),
+            fmt.encode("utf-8"),
+            0,
+            err_buf,
+            ctypes.sizeof(err_buf),
+        )
+        if rc != 0:
+            err_msg = err_buf.value.decode("utf-8", errors="replace")
+            return {"ok": False, "error": err_msg or "Export failed"}
+        return {"ok": True, "path": save_path}
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -1,3 +1,7 @@
 @echo off
-python gui.py
-pause
+cd /d "%~dp0"
+if not exist "libddd.dll" (
+    if exist "..\build.bat" call "..\build.bat"
+)
+python -B gui.py
+if errorlevel 1 pause
