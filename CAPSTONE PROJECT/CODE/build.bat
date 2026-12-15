@@ -3,25 +3,28 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 set CFLAGS=-O3 -Wall -Wextra -std=c11 -D_WIN32
-set LIB_SRCS=c_src\hash_table.c c_src\hashing.c c_src\bloom_filter.c c_src\heap.c c_src\sorting.c c_src\trie.c c_src\walker.c c_src\detector.c c_src\strbuf.c c_src\report.c
+set CORE_SRCS=SRC\hash_table.c SRC\hash.c SRC\bloom.c SRC\heap.c SRC\sort.c SRC\trie.c SRC\walk.c SRC\detect.c SRC\buf.c SRC\report.c
 
-echo [1/4] Compiling CLI executable ddd.exe...
-gcc %CFLAGS% -static %LIB_SRCS% c_src\main.c -o ddd.exe -lm
+echo [1/5] Compiling Windows app icon resource...
+windres SRC\app.rc -O coff -o SRC\app.res
 if errorlevel 1 exit /b 1
 
-echo [2/4] Compiling shared library libddd.dll...
-gcc %CFLAGS% -shared -static-libgcc %LIB_SRCS% c_src\c_api.c -o libddd.dll -lm
+echo [2/5] Compiling 1-click Desktop App DDD.exe...
+gcc %CFLAGS% -DDDD_STATIC -mwindows %CORE_SRCS% SRC\api.c SRC\app.c SRC\app.res -o DDD.exe -lws2_32 -lcomdlg32 -lshell32 -lole32 -luuid -lbcrypt -lm
 if errorlevel 1 exit /b 1
 
-echo [3/4] Compiling C unit and integration tests test_c.exe...
-gcc %CFLAGS% -static %LIB_SRCS% c_src\c_api.c c_src\test_c.c -o test_c.exe -lm
+echo [3/5] Compiling native CLI executable CLI\cli.exe...
+gcc %CFLAGS% -static %CORE_SRCS% SRC\cli.c -o CLI\cli.exe -lm
 if errorlevel 1 exit /b 1
 
-echo [4/4] Syncing binaries into CLI\ and GUI\ folders...
-copy /Y ddd.exe CLI\ddd.exe >nul
-if errorlevel 1 exit /b 1
-copy /Y libddd.dll GUI\libddd.dll >nul
+echo [4/5] Compiling C engine shared library GUI\engine.dll...
+gcc %CFLAGS% -shared -static-libgcc %CORE_SRCS% SRC\api.c -o GUI\engine.dll -lm
 if errorlevel 1 exit /b 1
 
+echo [5/5] Compiling C test suite SRC\tests.exe...
+gcc %CFLAGS% -DDDD_STATIC -static %CORE_SRCS% SRC\api.c SRC\test.c -o SRC\tests.exe -lm
+if errorlevel 1 exit /b 1
+
+del /Q SRC\app.res 2>nul
 echo Build succeeded cleanly!
 endlocal

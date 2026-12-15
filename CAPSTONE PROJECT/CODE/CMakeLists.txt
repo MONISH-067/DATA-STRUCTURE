@@ -11,33 +11,40 @@ else()
 endif()
 
 set(DDD_CORE_SOURCES
-    c_src/hash_table.c
-    c_src/hashing.c
-    c_src/bloom_filter.c
-    c_src/heap.c
-    c_src/sorting.c
-    c_src/trie.c
-    c_src/walker.c
-    c_src/detector.c
-    c_src/strbuf.c
-    c_src/report.c
+    SRC/hash_table.c
+    SRC/hash.c
+    SRC/bloom.c
+    SRC/heap.c
+    SRC/sort.c
+    SRC/trie.c
+    SRC/walk.c
+    SRC/detect.c
+    SRC/buf.c
+    SRC/report.c
 )
 
-add_library(ddd SHARED ${DDD_CORE_SOURCES} c_src/c_api.c)
-set_target_properties(ddd PROPERTIES PREFIX "lib" OUTPUT_NAME "ddd")
+add_library(engine SHARED ${DDD_CORE_SOURCES} SRC/api.c)
+set_target_properties(engine PROPERTIES PREFIX "" OUTPUT_NAME "engine")
 if(NOT WIN32)
-    target_link_libraries(ddd m)
+    target_link_libraries(engine m)
 endif()
 
-add_executable(ddd_cli ${DDD_CORE_SOURCES} c_src/main.c)
-set_target_properties(ddd_cli PROPERTIES OUTPUT_NAME "ddd")
+add_executable(cli ${DDD_CORE_SOURCES} SRC/cli.c)
+set_target_properties(cli PROPERTIES OUTPUT_NAME "cli")
 if(NOT WIN32)
-    target_link_libraries(ddd_cli m)
+    target_link_libraries(cli m)
+endif()
+
+if(WIN32)
+    add_executable(DDD WIN32 ${DDD_CORE_SOURCES} SRC/api.c SRC/app.c SRC/app.rc)
+    target_compile_definitions(DDD PRIVATE DDD_STATIC)
+    target_link_libraries(DDD ws2_32 comdlg32 shell32 ole32 uuid bcrypt m)
 endif()
 
 enable_testing()
-add_executable(test_c ${DDD_CORE_SOURCES} c_src/c_api.c c_src/test_c.c)
+add_executable(tests ${DDD_CORE_SOURCES} SRC/api.c SRC/test.c)
+target_compile_definitions(tests PRIVATE DDD_STATIC)
 if(NOT WIN32)
-    target_link_libraries(test_c m)
+    target_link_libraries(tests m)
 endif()
-add_test(NAME c_engine_tests COMMAND test_c WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME c_engine_tests COMMAND tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
