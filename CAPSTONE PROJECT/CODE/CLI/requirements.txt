@@ -1,4 +1,3 @@
-# Duplicate File Detection System — CLI Version
-# Pure Python Standard Library (no third-party dependencies required for execution)
-# Testing dependency (optional):
-pytest>=7.0
+# Duplicate File Detection System — Native C CLI (ddd.exe)
+# Standalone compiled C executable with zero runtime dependencies.
+# Rebuild from CAPSTONE PROJECT/CODE via build.bat or CMakeLists.txt.

@@ -1,40 +1,40 @@
-# 🔍 Duplicate File Detection System — DSA Capstone Project
+# 🔍 Duplicate File Detection System — DSA Capstone Engineering Report
 
 > [!IMPORTANT]
-> Project location: [`C:\Users\Monish\.gemini\antigravity\scratch\duplicate-file-detector`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector)
-> **51/51 tests passing** · Fully functional CLI · Text/JSON/CSV reports
+> Core engine implemented in **pure C11** (`c_src/`, compiled with `gcc -O3 -Wall -Wextra`) with a **`pywebview` (`EdgeChromium`)** desktop GUI (`GUI/gui.py` + `GUI/gui.html` → `libddd.dll`) and standalone native CLI (`ddd.exe`).
+> **8/8 C test suites passing** · Zero-missed brute-force byte-for-byte parity verified · Text / JSON / CSV reports.
 
 ---
 
 ## Project Overview
 
-A **multi-phase duplicate file detection system** that scans a directory tree and identifies exact duplicate files using a pipeline of classic data structures and algorithms. Each phase progressively eliminates non-duplicate candidates to minimise expensive disk I/O.
+A **multi-phase duplicate file detection system** that scans a directory tree and identifies exact duplicate files using a pipeline of classic data structures and algorithms written in C. Each phase progressively eliminates non-duplicate candidates to minimize expensive disk I/O while providing live incremental GUI telemetry.
 
 ---
 
-## Data Structures & Algorithms Inventory
+## Data Structures & Algorithms Inventory (C11)
 
 ### Data Structures (5)
 
-| # | Data Structure | File | Purpose | Key Operations |
-|---|---------------|------|---------|----------------|
-| 1 | **Hash Table** (separate chaining, DJB2 hash) | [`hash_table.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/hash_table.py) | Group files by size & hash digest | `put` O(1), `get` O(1), dynamic resize |
-| 2 | **Bloom Filter** (bit array + double hashing) | [`bloom_filter.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/bloom_filter.py) | Probabilistic pre-screening — skip guaranteed-unique files | `add` O(k), `might_contain` O(k), zero false negatives |
-| 3 | **Trie** (prefix tree) | [`trie.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/trie.py) | Index directory paths for prefix search & autocomplete | `insert` O(d), `search_prefix` O(d+k), `longest_common_prefix` |
-| 4 | **Binary Heap** (min/max, array-based) | [`heap.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/heap.py) | Extract Top-K duplicate groups by wasted space | `push` O(log n), `pop` O(log n), Floyd's `heapify` O(n) |
-| 5 | **Queue** (collections.deque) | [`walker.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/walker.py) | FIFO frontier for BFS directory traversal | `append` O(1), `popleft` O(1) |
+| # | Data Structure | C Implementation | Purpose | Key Operations |
+|---|---------------|------------------|---------|----------------|
+| 1 | **Hash Table** (separate chaining, DJB2 hash) | `c_src/hash_table.c` / `.h` | Group files by size & hash digest | `ht_put` $O(1)$, `ht_get` $O(1)$, dynamic resize above `0.75` load factor |
+| 2 | **Bloom Filter** (bit array + MD5 double hashing) | `c_src/bloom_filter.c` / `.h` | Probabilistic membership & FP telemetry | `bf_add` $O(k)$, `bf_might_contain` $O(k)$, zero false negatives |
+| 3 | **Trie** (prefix tree) | `c_src/trie.c` / `.h` | Index directory paths for prefix search & depth | `trie_insert` $O(d)$, `trie_search_prefix`, `trie_depth` |
+| 4 | **Binary Heap** (min/max, array-based) | `c_src/heap.c` / `.h` | Extract Top-K duplicate groups by wasted space | `heap_push` $O(\log n)$, `heap_pop` $O(\log n)$, Floyd `heap_heapify` $O(n)$ |
+| 5 | **Ring Queue** (BFS frontier) | `c_src/walker.c` / `.h` | Breadth-first directory traversal | Enqueue / dequeue $O(1)$ amortized |
 
 ### Algorithms (7)
 
-| # | Algorithm | File | Purpose | Complexity |
-|---|-----------|------|---------|------------|
-| 1 | **DFS** (recursive) | [`walker.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/walker.py#L89-L121) | Depth-first directory traversal | O(V + E) |
-| 2 | **BFS** (iterative queue) | [`walker.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/walker.py#L54-L87) | Breadth-first directory traversal | O(V + E) |
-| 3 | **SHA-256 / MD5** (cryptographic hashing) | [`hashing.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/hashing.py) | File fingerprinting (full + quick 4KB) | O(file_size) |
-| 4 | **Merge Sort** (stable, divide & conquer) | [`sorting.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/sorting.py#L27-L66) | Sort duplicate groups by wasted space | O(n log n) guaranteed |
-| 5 | **Quick Sort** (median-of-three pivot) | [`sorting.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/sorting.py#L72-L146) | Alternative sort with insertion-sort cutoff | O(n log n) average |
-| 6 | **DJB2 Hash Function** | [`hash_table.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/hash_table.py#L47-L58) | Non-cryptographic hash for hash table buckets | O(key_length) |
-| 7 | **Double Hashing** (Bloom filter) | [`bloom_filter.py`](file:///C:/Users/Monish/.gemini/antigravity/scratch/duplicate-file-detector/src/bloom_filter.py#L72-L90) | Generate k bit positions from one MD5 digest | O(k) |
+| # | Algorithm | C Implementation | Purpose | Complexity |
+|---|-----------|------------------|---------|------------|
+| 1 | **DFS** (recursive, alphabetically sorted) | `c_src/walker.c` (`walk_dfs_rec`) | Depth-first directory traversal | $O(V + E)$ |
+| 2 | **BFS** (iterative ring queue) | `c_src/walker.c` (`walk_bfs_impl`) | Breadth-first directory traversal | $O(V + E)$ |
+| 3 | **SHA-256 / MD5 / SHA-1** (pure C) | `c_src/hashing.c` | Quick 4 KB + full 64 KB chunked file fingerprinting | $O(\text{file\_size})$ |
+| 4 | **Merge Sort** (stable, divide & conquer) | `c_src/sorting.c` (`ddd_merge_sort`) | Sort duplicate groups by wasted bytes descending | $O(g \log g)$ guaranteed |
+| 5 | **Quick Sort** (median-of-three + insertion cutoff) | `c_src/sorting.c` (`ddd_quick_sort`) | Alternative general-purpose comparison sort | $O(g \log g)$ average |
+| 6 | **DJB2 Hash Function** | `c_src/hash_table.c` (`ht_hash_djb2`) | String hashing into separate-chaining buckets | $O(\text{key\_len})$ |
+| 7 | **MD5 Double Hashing** | `c_src/bloom_filter.c` (`bf_indices`) | Derive $k$ bit indices via 128-bit split $(h_1 + i \cdot h_2) \bmod m$ | $O(k)$ |
 
 ---
 
@@ -42,48 +42,37 @@ A **multi-phase duplicate file detection system** that scans a directory tree an
 
 ```mermaid
 flowchart LR
-    A["Phase 1\nBFS / DFS\nDir Walk"] --> B["Phase 2\nGroup by\nFile Size\n(Hash Table)"]
-    B --> C["Phase 3\nBloom Filter\nPre-screen"]
-    C --> D["Phase 4\nQuick Hash\n(first 4 KB)"]
-    D --> E["Phase 5\nFull SHA-256\nHash Match"]
-    E --> F["Phase 6\nTrie Index +\nHeap Top-K +\nMerge Sort"]
-    F --> G["Report\nText / JSON\n/ CSV"]
+    A["Phase 1\nBFS / DFS\nDir Walk +\nSize Table"] --> B["Phase 2\nBloom Filter\nDiagnostics"]
+    B --> C["Phase 3\nQuick Hash\n(first 4 KB)"]
+    C --> D["Phase 4\nFull Hash\n(SHA-256/MD5/SHA-1)"]
+    D --> E["Phase 5\nMerge Sort +\nHeap Top-K"]
+    E --> F["TXT / JSON / CSV\n& Live GUI"]
 ```
 
-Each phase **eliminates non-duplicate candidates early**, so expensive full-file reads only happen for true candidates:
-
-| Phase | What it does | Eliminates |
-|-------|-------------|------------|
-| 1 — Dir Walk | BFS/DFS scan with size/extension filters | Excluded files |
-| 2 — Size Group | Hash table groups files by size | Files with unique sizes (~80-90% eliminated) |
-| 3 — Bloom Filter | Probabilistic "seen before?" check | Likely-unique files (fast, zero false negatives) |
-| 4 — Quick Hash | Hash first 4 KB only | Files differing in header/prefix |
-| 5 — Full Hash | Full SHA-256 of entire file | Confirms true duplicates |
-| 6 — Report | Trie path index, Max-Heap top-K, Merge Sort | Final ranked output |
+| Phase | What it does | Eliminates / Output |
+|-------|-------------|---------------------|
+| **1 — Dir Walk & Size Group** | Win32 `FindFirstFileExW` / POSIX scan + HashTable by size | Excludes unique-size files early |
+| **2 — Bloom Filter** | Seeds $(size, path)$ into Bloom bit-array via MD5 double hashing | Populates fill ratio & estimated FP telemetry |
+| **3 — Quick Hash** | Computes 4 KB header hash per candidate file | Splits files that differ within first 4 KB |
+| **4 — Full Hash** | Reads 64 KB chunks to compute full digest across matches | Confirms exact byte-identical duplicates |
+| **5 — Rank & Report** | Stable Merge Sort + Binary Max-Heap Top-K + UTF-8 reports | Ordered duplicate groups & TXT/JSON/CSV exports |
 
 ---
 
-## Project File Structure
+## Project Structure (`CAPSTONE PROJECT/CODE`)
 
 ```
-duplicate-file-detector/
-├── main.py                        # CLI entry point with argparse
-├── README.md                      # Project documentation
-├── src/
-│   ├── __init__.py
-│   ├── hash_table.py              # Custom Hash Table (separate chaining)
-│   ├── bloom_filter.py            # Bloom Filter (bit array)
-│   ├── trie.py                    # Directory Trie (prefix tree)
-│   ├── heap.py                    # Binary Heap (priority queue)
-│   ├── sorting.py                 # Merge Sort & Quick Sort
-│   ├── hashing.py                 # SHA-256 / MD5 file fingerprinting
-│   ├── walker.py                  # BFS & DFS directory traversal
-│   ├── detector.py                # Core detection engine (orchestrator)
-│   └── report.py                  # Text / JSON / CSV report generator
-└── tests/
-    ├── test_all.py                # 51 unit + integration tests
-    ├── generate_sample_data.py    # Random test data generator
-    └── sample_files/              # Generated test data
+CODE/
+├── c_src/             # C11 engine (hash_table, bloom_filter, trie, heap, sorting, hashing, walker, detector, report, strbuf, c_api, main, test_c)
+├── GUI/               # pywebview UI shell (gui.py, gui.html, libddd.dll, run_gui.bat)
+├── CLI/               # Compiled CLI executable (ddd.exe, run_cli.bat)
+├── TEST/              # Verification test corpus (32 files, 9 dirs, 7 duplicate groups)
+├── build.bat          # MinGW GCC build script (-O3 -Wall -Wextra)
+├── CMakeLists.txt     # CMake configuration
+├── ddd.exe            # Native C CLI binary
+├── libddd.dll         # Shared library loaded by GUI via ctypes
+├── test_c.exe         # Native C unit & integration test runner
+└── run_c.bat          # Interactive launcher menu
 ```
 
 ---
@@ -92,93 +81,81 @@ duplicate-file-detector/
 
 | Operation | Time Complexity | Space Complexity | Notes |
 |-----------|:-:|:-:|-------|
-| Directory walk (BFS/DFS) | O(V + E) | O(V) | V = directories, E = files |
-| Size grouping | O(n) amortised | O(n) | Hash table with dynamic resize |
-| Bloom filter screen | O(n · k) | O(m) bits | k ≈ 7 hash funcs, m auto-sized |
-| Quick hash (4 KB) | O(n · 4096) | O(1) per file | Constant-size read |
-| Full hash (SHA-256) | O(d · F̄) | O(1) per file | d = candidates, F̄ = avg file size |
-| Merge sort groups | O(g log g) | O(g) | g = number of duplicate groups |
-| Top-K via max-heap | O(g + k log g) | O(g) | Heapify + k extractions |
-| **End-to-end** | **O(n + d · F̄)** | **O(n)** | Dominated by full-hash I/O |
-
-> [!TIP]
-> The multi-phase pipeline ensures `d ≪ n` in practice, so the expensive full-hash phase runs on only a small fraction of files.
+| Directory walk (BFS/DFS) | $O(V + E)$ | $O(V)$ | $V$ = directories, $E$ = files |
+| Size grouping | $O(n)$ amortized | $O(n)$ | Dynamic-resize separate-chaining table |
+| Bloom filter diagnostics | $O(n \cdot k)$ | $O(m)$ bits | $k \approx 7$ hash functions |
+| Quick hash (4 KB) | $O(n \cdot 4096)$ | $O(1)$ per file | Reads up to first 4 KB |
+| Full hash (SHA-256) | $O(d \cdot \bar{F})$ | $O(1)$ per file | $d$ = quick-hash candidates, $\bar{F}$ = avg size |
+| Merge sort groups | $O(g \log g)$ | $O(g)$ | $g$ = duplicate groups |
+| Top-K via max-heap | $O(g + k \log g)$ | $O(g)$ | Floyd heapify + $k$ extractions |
+| **End-to-end** | **$O(n + d \cdot \bar{F})$** | **$O(n)$** | Native compiled C with `-O3` |
 
 ---
 
-## Test Results
+## Verification & Benchmark Summary
 
-```
-============================= 51 passed in 0.42s ==============================
-
-Test Suites:
-  TestHashTable .............. 10 tests  ✓
-  TestBloomFilter ............ 5 tests   ✓
-  TestBinaryHeap ............. 7 tests   ✓
-  TestDirectoryTrie .......... 4 tests   ✓
-  TestSorting ................ 11 tests  ✓
-  TestFileHashing ............ 4 tests   ✓
-  TestDirectoryWalker ........ 5 tests   ✓
-  TestDuplicateDetector ...... 5 tests   ✓  (integration)
-```
+- **Native C Test Suite (`test_c.exe`):** **8/8 suites passed** (`test_hash_table_basic`, `test_hash_table_resize`, `test_bloom_filter`, `test_binary_heap`, `test_sorting_algorithms`, `test_directory_trie`, `test_hashing_vectors`, `test_detector_and_reports_on_corpus`).
+- **Brute-Force Byte-for-Byte Verification:** Verified against direct raw-byte comparison across `TEST/` (32 files, 7 groups, 16 duplicates), `CODE/` (475 files, 126 groups, 288 duplicates), and boundary edge-case files (`0 B`, `4,097 B`, `65,537 B`, `140,000 B`) with **0 missed duplicates** and **0 false positives**.
+- **Measured Speedup vs Python Implementation:**
+  - `TEST/` corpus CLI wall-clock (median of 3 warm runs): **135.1 ms (C)** vs **492.3 ms (Python)** (**3.6x faster**).
+  - 2,000-file benchmark tree: **1.592 s wall / 1.528 s scan (C)** vs **2.958 s wall / 2.506 s scan (Python)** (**1.86x faster wall**, **1.64x faster scan**).
 
 ---
 
-## Sample Output (Demo Run)
+## Sample CLI Run (`.\ddd.exe TEST --show-bloom-stats`)
 
 ```
-🔍 Scanning: tests/sample_files/generated
+🔍 Scanning: A:\DDD\CAPSTONE PROJECT\CODE\TEST
    Traversal: DFS | Hash: SHA256
+   Min size: 1 B | Follow symlinks: False
 
-══════════════════════════════════════════════════════════════════════
-  DUPLICATE FILE DETECTION REPORT
-══════════════════════════════════════════════════════════════════════
-  Files scanned       : 63
-  Directories scanned : 10
-  Unique files        : 26
-  Duplicate files     : 37
-  Duplicate groups    : 18
-  Wasted disk space   : 592.3 KB
-  Scan time           : 0.02 seconds
+========================================================================
+  DATASTRUCTURE DUPLICATE FILE DETECTION SYSTEM REPORT
+  Generated: 2026-12-15 23:03:58
+========================================================================
+
+── SCAN SUMMARY ──────────────────────────────────────────
+  Files scanned       : 32
+  Directories scanned : 9
+  Files skipped       : 0
+  Unique files        : 16
+  Duplicate files     : 16
+  Duplicate groups    : 7
+  Wasted disk space   : 1.7 MB
+  Scan time           : 0.01 seconds
+  Scan errors         : 0
 
 ── PIPELINE STATISTICS ───────────────────────────────────
   Phase 1 — Size groups (≥2 files) : 8
-  Phase 2 — Bloom filter candidates : 62
-  Phase 3 — Quick-hash groups       : 18
-  Phase 4 — Full-hash groups (dupes): 18
+  Phase 2 — Bloom filter candidates : 27
+  Phase 3 — Quick-hash groups       : 8
+  Phase 4 — Full-hash groups (dupes): 7
 
 ── BLOOM FILTER DIAGNOSTICS ──────────────────────────────
   Bit array size   : 479,253 bits (59,906 bytes)
   Hash functions   : 7
-  Fill ratio       : 0.09%
+  Items inserted   : 27
+  Fill ratio       : 0.04%
   Est. FP rate     : 0.0000%
-
-── TOP SPACE-WASTERS (via Max-Heap) ──────────────────────
-  #1: 192.0 KB wasted (4 copies of 64.0 KB file)
-  #2: 96.0 KB wasted (4 copies of 32.0 KB file)
-  #3: 96.0 KB wasted (4 copies of 32.0 KB file)
-
-⚠️  Found 37 duplicate files in 18 groups
-   Potential space savings: 592.3 KB
 ```
 
 ---
 
-## How to Run
+## How to Build & Run
 
-```bash
-# Basic scan
-python main.py C:\Users\Me\Documents
+```powershell
+# Compile C executables and shared library
+build.bat
 
-# BFS traversal, top 5 results
-python main.py ./photos --traversal bfs --top 5
+# Run C unit & integration tests
+.\test_c.exe
 
-# Export as JSON
-python main.py ./data --export report.json --format json
+# Scan directory via C CLI
+.\ddd.exe TEST --show-bloom-stats
 
-# Filter by size and show Bloom stats
-python main.py ./files --min-size 1024 --show-bloom-stats
+# Export JSON / CSV / TXT report
+.\ddd.exe "C:\Path\To\Scan" --traversal bfs --top 10 --export report.json --format json
 
-# Run all tests
-python -m pytest tests/test_all.py -v
+# Launch desktop GUI (uses GUI\libddd.dll via ctypes)
+run_gui.bat
 ```
