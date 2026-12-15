@@ -1,8 +1,9 @@
 # 🔍 Duplicate File Detection System — DSA Capstone Engineering Report
 
 > [!IMPORTANT]
-> Core engine and **single-file browser-free native Win32 GUI (`DDD.exe`, `700,410` bytes)** implemented in **pure C11** (`SRC/`, compiled with `gcc -O3 -Wall -Wextra -static -mwindows`).
-> Double-click **`DDD.exe`** on any Windows 10/11 PC (zero Python, zero Edge/Chrome, zero external DLLs needed) or run **`CLI/cli.exe`** from terminal.
+> Core engine and two standalone 1-click desktop apps implemented in **pure C11** (`SRC/`, compiled with `gcc -O3 -Wall -Wextra -static -mwindows`):
+> - **`DDD_UI.exe`** — Single-file executable embedding `GUI/index.html` Neumorphic UI + C11 engine (`SRC/app_ui.c`)
+> - **`DDD.exe`** — Single-file browser-free native Win32/GDI C11 app (`SRC/app.c`)
 > **8/8 C test suites passing** · Zero-missed brute-force byte-for-byte parity verified · TXT / JSON / CSV reports.
 
 ---
@@ -39,23 +40,19 @@ A **multi-phase duplicate file detection system** that scans a directory tree an
 
 ---
 
-## Project Structure (`CAPSTONE PROJECT/`)
+## Project Structure (`CAPSTONE PROJECT/CODE/`)
 
 ```
-CAPSTONE PROJECT/
-├── DOCS/
-│   ├── report.pdf     # Formal capstone report
-│   ├── slides.pptx    # Presentation deck
-│   └── writeup.pdf    # One-page technical write-up
-└── CODE/
-    ├── DDD.exe        # 1-click Desktop App (SRC/app.c + Win32/HTTP/SSE + Edge/Chrome app window)
-    ├── build.bat      # MinGW GCC build script (-O3 -Wall -Wextra)
-    ├── CMakeLists.txt # CMake configuration
-    ├── CLI/           # cli.exe, run.bat, README.md, reports/, legacy/
-    ├── GUI/           # index.html, app.py, engine.dll, assets/, run.bat, reports/
-    ├── SRC/           # C11 source files & tests.exe
-    ├── DOCS/          # report.md, specs/gui_spec.md, plans/gui_plan.md, brand/
-    └── TEST/          # Sample verification corpus (32 files, 7 duplicate groups)
+CODE/
+├── DDD.exe        # Single-file pure native Win32/GDI C11 desktop app (SRC/app.c)
+├── DDD_UI.exe     # Single-file Neumorphic HTML UI (embedded) + C11 engine (SRC/app_ui.c)
+├── build.bat      # MinGW GCC build script (-O3 -Wall -Wextra)
+├── CMakeLists.txt # CMake configuration
+├── CLI/           # cli.exe, run.bat, README.md, reports/, legacy/
+├── GUI/           # index.html, app.py (pywebview), engine.dll, assets/, run.bat, reports/
+├── SRC/           # C11 source files & tests.exe
+├── DOCS/          # report.md, specs/gui_spec.md, plans/gui_plan.md, brand/
+└── TEST/          # Sample verification corpus (32 files, 7 duplicate groups)
 ```
 
 ---

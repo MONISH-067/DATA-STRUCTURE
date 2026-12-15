@@ -38,6 +38,10 @@ endif()
 if(WIN32)
     add_executable(DDD WIN32 ${DDD_CORE_SOURCES} SRC/app.c SRC/app.rc)
     target_link_libraries(DDD comctl32 comdlg32 shell32 ole32 uuid gdi32 dwmapi m)
+
+    add_executable(DDD_UI WIN32 ${DDD_CORE_SOURCES} SRC/api.c SRC/app_ui.c SRC/app_ui.rc)
+    target_compile_definitions(DDD_UI PRIVATE DDD_STATIC)
+    target_link_libraries(DDD_UI ws2_32 comdlg32 shell32 ole32 uuid bcrypt m)
 endif()
 
 enable_testing()
